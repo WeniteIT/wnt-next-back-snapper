@@ -16,17 +16,22 @@ export function collectWins(matchData: IMatchData[]): Record<string, number> {
   return wins;
 }
 
-export function calculateScore(
-  matchData: IMatchData[]
-): Record<string, number> {
-  const SCORE_BASE = 1200;
-  const ADD = 16;
+const SCORE_BASE = 1200;
+const K_FACTOR = 16;
 
+/**
+ * Walks the matches in the given order (oldest first) and calls `onMatch`
+ * with both players' Elo ratings after each match.
+ */
+function walkElo(
+  matchData: IMatchData[],
+  onMatch?: (match: IMatchData, p1: number, p2: number) => void
+): Record<string, number> {
   const scores: Record<string, number> = {};
 
   matchData.forEach((match) => {
-    const p1 = scores[match.player1.name] || SCORE_BASE;
-    const p2 = scores[match.player2.name] || SCORE_BASE;
+    const p1 = scores[match.player1.name] ?? SCORE_BASE;
+    const p2 = scores[match.player2.name] ?? SCORE_BASE;
 
     const E1 = 1 / (1 + 10 ** ((p2 - p1) / 400));
     const E2 = 1 / (1 + 10 ** ((p1 - p2) / 400));
@@ -34,16 +39,32 @@ export function calculateScore(
     const S1 = match.player1.score > match.player2.score ? 1 : 0;
     const S2 = match.player1.score < match.player2.score ? 1 : 0;
 
-    const newP1 = p1 + ADD * (S1 - E1);
-    const newP2 = p2 + ADD * (S2 - E2);
-
-    scores[match.player1.name] = newP1;
-    scores[match.player2.name] = newP2;
-    match.player1.points = newP1;
-    match.player2.points = newP2;
+    scores[match.player1.name] = p1 + K_FACTOR * (S1 - E1);
+    scores[match.player2.name] = p2 + K_FACTOR * (S2 - E2);
+    onMatch?.(match, scores[match.player1.name], scores[match.player2.name]);
   });
 
   return scores;
+}
+
+/** Final Elo rating per player. Does not modify the matches. */
+export function calculateScore(
+  matchData: IMatchData[]
+): Record<string, number> {
+  return walkElo(matchData);
+}
+
+/** Copies of the matches with each player's rating after that match. */
+export function withPoints(matchData: IMatchData[]): IMatchData[] {
+  const result: IMatchData[] = [];
+  walkElo(matchData, (match, p1, p2) =>
+    result.push({
+      ...match,
+      player1: { ...match.player1, points: p1 },
+      player2: { ...match.player2, points: p2 },
+    })
+  );
+  return result;
 }
 
 export function findHighestElo(matchData: Record<string, number>): IResult {
@@ -133,6 +154,22 @@ export function collectWinLoseRatio(
   });
 
   return ratio;
+}
+
+/**
+ * Resolves a player name from a URL (lowercased by PlayerLink) to its
+ * spelling in the data; falls back to the given name.
+ */
+export function resolvePlayerName(
+  matchData: IMatchData[],
+  name: string
+): string {
+  const lower = name.toLowerCase();
+  for (const match of matchData) {
+    if (match.player1.name.toLowerCase() === lower) return match.player1.name;
+    if (match.player2.name.toLowerCase() === lower) return match.player2.name;
+  }
+  return name;
 }
 
 export function getAllPlayers(matchData: IMatchData[]): string[] {

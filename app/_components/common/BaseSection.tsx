@@ -14,7 +14,7 @@ export default function BaseSection({
 }: IProps) {
   return (
     <div
-      className={`${className} flex flex-col gap-4 secondary-light rounded-lg p-2 md:p-4 md:shadow-lg secondary-border overflow-hidden`}
+      className={`${className ?? ""} flex flex-col gap-4 secondary-light rounded-lg p-2 md:p-4 md:shadow-lg secondary-border overflow-hidden`}
     >
       {(label || info) && (
         <div className="flex justify-between items-center text-normal">

@@ -17,15 +17,17 @@ import {
 } from "../StatisticUtils";
 import { _AnimatedNumber } from "../common/_AnimatedNumbers";
 import { useMemo } from "react";
+import { Shimmer } from "../common/QueryState";
 
 export type TStatisticInfo = "Meiste Siege" | "Meiste Niederlagen" | "Höchste W/L" | "Niedrigste W/L" | "Höchster Punktestand" | "Niedrigster Punktestand" | "Siegeserie";
 interface IProps {
   from?: Date;
   to?: Date;
   leftLabel?: string;
-  rightLabel?: string;
+  rightLabel?: React.ReactNode;
   altIcon?: React.ReactNode;
-  data: IMatchData[];
+  /** undefined while loading: labels stay visible, values shimmer. */
+  data?: IMatchData[];
   infos: TStatisticInfo[];
 }
 
@@ -38,24 +40,15 @@ export default function StatisticSection({
   data,
   infos,
 }: IProps) {
-  const {
-    totalMatches,
-    findHighestScore2,
-    findLowestScore2,
-    highestWinLoseRatio,
-    longestWinStreak,
-    lowestWinLoseRatio,
-    mostLosses,
-    mostWins,
-  } = useMemo(() => {
+  const fromTime = from?.getTime();
+  const toTime = to?.getTime();
+  const stats = useMemo(() => {
+    if (!data) return null;
+    // `to` is exclusive, e.g. the first day of the next month.
     const filteredDataByDate = data.filter((match) => {
-      if (from && to) {
-        return (
-          new Date(match.date).getTime() >= from.getTime() &&
-          new Date(match.date).getTime() <= to.getTime()
-        );
-      }
-      return true;
+      if (fromTime === undefined || toTime === undefined) return true;
+      const time = new Date(match.date).getTime();
+      return time >= fromTime && time < toTime;
     });
 
     const filteredScore = findScore(filteredDataByDate);
@@ -77,16 +70,16 @@ export default function StatisticSection({
       findLowestScore2,
       longestWinStreak,
     };
-  }, [data, from, to]);
+  }, [data, fromTime, toTime]);
 
-  const StatisticInfoMap: Record<TStatisticInfo, IResult> = {
-    ["Meiste Siege"]: mostWins,
-    ["Meiste Niederlagen"]: mostLosses,
-    ["Höchste W/L"]: highestWinLoseRatio,
-    ["Niedrigste W/L"]: lowestWinLoseRatio,
-    ["Höchster Punktestand"]: findHighestScore2,
-    ["Niedrigster Punktestand"]: findLowestScore2,
-    ["Siegeserie"]: longestWinStreak,
+  const StatisticInfoMap: Record<TStatisticInfo, IResult> | null = stats && {
+    ["Meiste Siege"]: stats.mostWins,
+    ["Meiste Niederlagen"]: stats.mostLosses,
+    ["Höchste W/L"]: stats.highestWinLoseRatio,
+    ["Niedrigste W/L"]: stats.lowestWinLoseRatio,
+    ["Höchster Punktestand"]: stats.findHighestScore2,
+    ["Niedrigster Punktestand"]: stats.findLowestScore2,
+    ["Siegeserie"]: stats.longestWinStreak,
   };
 
   return (
@@ -101,14 +94,17 @@ export default function StatisticSection({
     >
       <StatisticCard
         label="Anzahl gespielter Matches"
-        content={<_AnimatedNumber num={totalMatches} />}
+        content={
+          stats ? <_AnimatedNumber num={stats.totalMatches} /> : <Shimmer />
+        }
       />
 
       {infos?.map((info) => (
         <StatisticCard
           key={info}
           label={info}
-          result={StatisticInfoMap[info]}
+          result={StatisticInfoMap?.[info]}
+          content={<Shimmer className="h-5 w-full max-w-40" />}
         />
       ))}
     </BaseSection>

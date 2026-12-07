@@ -15,7 +15,7 @@ export default function StatisticCard({ result, label, content }: IProps) {
       title={result?.name?.join(",")}
       className="flex flex-col gap-4 secondary-lighter rounded-lg shadow-md flex-1 relative overflow-hidden "
     >
-      <div className="min-h-10 flex">
+      <div className="min-h-12 flex">
         <div className="text-normal grow md:px-5 whitespace-nowrap flex-1 overflow-hidden flex items-center">
           <span>{label}</span>
         </div>

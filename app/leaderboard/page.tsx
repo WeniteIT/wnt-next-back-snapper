@@ -1,4 +1,5 @@
-import { unstable_cache } from "next/cache";
+"use client";
+
 import { FaInfoCircle } from "react-icons/fa";
 import {
   PiRankingDuotone,
@@ -16,21 +17,23 @@ import {
   collectWins,
 } from "../_components/StatisticUtils";
 import { _AnimatedNumber } from "../_components/common/_AnimatedNumbers";
-import { getMatchData } from "../_components/getMatchData";
+import { useMatchData } from "../_components/useMatchData";
+import { ErrorState, SkeletonRows } from "../_components/common/QueryState";
 import { LeagueInfoTitle, getLeague } from "./leagueUtils";
 import BreadCrump from "../_components/common/BreadCrump";
 
-export default async function LeaderboardPage() {
-  const getData = unstable_cache(async () => getMatchData(), ["matchData"], {
-    revalidate: 60,
-  });
+export default function LeaderboardPage() {
+  const { data, error } = useMatchData();
 
-  const data = await getData();
+  if (error && !data) return <ErrorState error={error} />;
 
-  const wins = collectWins(data);
-  const loses = collectLosses(data);
-  const ratio = collectWinLoseRatio(data);
-  const rating = calculateScore(data);
+  // While loading the lists are empty and SkeletonRows fill the sections.
+  const matches = data ?? [];
+  const wins = collectWins(matches);
+  const loses = collectLosses(matches);
+  const ratio = collectWinLoseRatio(matches);
+  const rating = calculateScore(matches);
+  const skeleton = !data && <SkeletonRows count={10} />;
 
   return (
       <div className="flex flex-col w-full gap-4">
@@ -49,6 +52,7 @@ export default async function LeaderboardPage() {
               }
             >
               <>
+                {skeleton}
                 {Object.keys(rating)
                   .sort((a, b) => rating[b] - rating[a])
                   .map((player, index) => (
@@ -66,10 +70,7 @@ export default async function LeaderboardPage() {
                         <div className="flex w-full justify-between">
                           <_AnimatedNumber num={+rating[player].toFixed(0)} />
                           <span className="secondary-text-lighter flex">
-                            {(() => {
-                              const score = rating[player];
-                              return getLeague(score).icon;
-                            })()}
+                            {getLeague(rating[player]).icon}
                           </span>
                         </div>
                       }
@@ -88,6 +89,7 @@ export default async function LeaderboardPage() {
               }
             >
               <>
+                {skeleton}
                 {Object.keys(ratio)
                   .sort((a, b) => ratio[b] - ratio[a])
                   .map((player, index) => (
@@ -105,17 +107,7 @@ export default async function LeaderboardPage() {
                         <div className="flex w-full justify-between">
                           <_AnimatedNumber num={+ratio[player].toFixed(2)} />
                           <span className="secondary-text-lighter">
-                            {Object.entries(wins).map(([name, win]) => {
-                              if (name === player) {
-                                return win;
-                              }
-                            })}
-                            /
-                            {Object.entries(loses).map(([name, lose]) => {
-                              if (name === player) {
-                                return lose;
-                              }
-                            })}
+                            {wins[player] ?? 0}/{loses[player] ?? 0}
                           </span>
                         </div>
                       }
@@ -134,6 +126,7 @@ export default async function LeaderboardPage() {
               }
             >
               <>
+                {skeleton}
                 {Object.keys(wins)
                   .sort((a, b) => wins[b] - wins[a])
                   .map((player, index) => (
@@ -151,11 +144,7 @@ export default async function LeaderboardPage() {
                         <div className="flex w-full justify-between">
                           <_AnimatedNumber num={+wins[player].toFixed(0)} />
                           <span className="secondary-text-lighter">
-                            {Object.entries(loses).map(([name, lose]) => {
-                              if (name === player) {
-                                return lose;
-                              }
-                            })}
+                            {loses[player] ?? 0}
                           </span>
                         </div>
                       }

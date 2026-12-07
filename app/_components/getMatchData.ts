@@ -1,90 +1,49 @@
-import { BlobServiceClient } from "@azure/storage-blob";
-import { IMatchData, IFormsPayload, IFormsPayloadAnswers } from "../interfaces";
-import { calculateScore } from "./StatisticUtils";
+import { IMatchData } from "../interfaces";
+import { withPoints } from "./StatisticUtils";
+import { loadMatches } from "./matchStore";
 
-export async function getMatchData(): Promise<IMatchData[]> {
-  const matchData: IMatchData[] = [];
+const CACHE_TTL_MS = 60 * 1000;
 
-  const connectionString = `DefaultEndpointsProtocol=https;AccountName=backsnapperblobb;AccountKey=Od3lZ5NmWuPZjLhhT9EEhoAVZT7zrlf9eUdnfUmkl0iBfIfRCAgDINcxvjDGMRJZijiO7pxgmsY/+AStV3FNew==;EndpointSuffix=core.windows.net`;
-  const containerName = "results";
+let cache: { data: Promise<IMatchData[]>; expires: number } | null = null;
 
-  const blobServiceClient =
-    BlobServiceClient.fromConnectionString(connectionString);
-  const containerClient = blobServiceClient.getContainerClient(containerName);
+/** Drops the in-memory cache, e.g. after a new match was saved. */
+export function invalidateMatchData() {
+  cache = null;
+}
 
-  const blockBlobClient = containerClient.getBlockBlobClient("matchData.json");
-
-  const content = await blockBlobClient.downloadToBuffer();
-  const formsPayload: IFormsPayload = JSON.parse(content.toString());
-
-  formsPayload.value.forEach((item) => {
-    const answers = JSON.parse(item.answers) as IFormsPayloadAnswers[];
-    const match: IMatchData = {
-      id: item.id.toString(),
-      date: item.submitDate,
-      player1: {
-        name: answers[0].answer1,
-        score: +answers[2].answer1,
-        points: 0,
-      },
-      player2: {
-        name: answers[1].answer1,
-        score: +answers[3].answer1,
-        points: 0,
-      },
-      comment: answers[4].answer1,
-    };
-    matchData.push(match);
+/**
+ * Filtered matches with points, oldest first. Cached for CACHE_TTL_MS per
+ * server instance; concurrent callers share one load, failures aren't cached.
+ */
+export function getMatchData(): Promise<IMatchData[]> {
+  if (cache && cache.expires > Date.now()) return cache.data;
+  const data = processMatchData();
+  cache = { data, expires: Date.now() + CACHE_TTL_MS };
+  data.catch(() => {
+    if (cache?.data === data) cache = null;
   });
+  return data;
+}
 
-  const blobs = containerClient.listBlobsFlat();
-  for await (const blob of blobs) {
-    if (blob.name !== "matchData.json") {
-      const blockBlobClient = containerClient.getBlockBlobClient(blob.name);
-      const content = await blockBlobClient.downloadToBuffer();
-      const matchResult: IMatchData = JSON.parse(content.toString());
-      matchData.push({
-        ...matchResult,
-        player1: {
-          name: matchResult.player1.name,
-          score: +matchResult.player1.score,
-          points: 0,
-        },
-        player2: {
-          name: matchResult.player2.name,
-          score: +matchResult.player2.score,
-          points: 0,
-        },
-      });
-    }
-  }
+// Players who left; their matches are excluded from all statistics.
+const EXCLUDED_PLAYERS = new Set(["Ole", "Toni", "Michi", "Hossein", "Denis"]);
 
-  const cleanedMatchData = matchData
-
-    .filter(
-      (e) =>
-        e.player1.name !== "Ole" &&
-        e.player2.name !== "Ole" &&
-        e.player1.name !== "Toni" &&
-        e.player2.name !== "Toni" &&
-        e.player1.name !== "Michi" &&
-        e.player2.name !== "Michi" &&
-        e.player1.name !== "Hossein" &&
-        e.player2.name !== "Hossein" &&
-        e.player1.name !== "Denis" &&
-        e.player2.name !== "Denis"
-    )
-    .filter((e) => e.comment?.toUpperCase() !== "DEBUG")
-    .filter((e) => e.player1.score !== 0 || e.player2.score !== 0)
-    .filter((e) => e.player1.name !== "" && e.player2.name !== "")
-    .filter((e) => e.player1.score !== e.player2.score)
-    .filter((e) => e.player1.name !== e.player2.name);
-
-  calculateScore(
-    cleanedMatchData.sort(
-      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-    )
+function isValidMatch(match: IMatchData) {
+  const { player1, player2 } = match;
+  return (
+    !EXCLUDED_PLAYERS.has(player1.name) &&
+    !EXCLUDED_PLAYERS.has(player2.name) &&
+    match.comment?.toUpperCase() !== "DEBUG" &&
+    player1.name !== "" &&
+    player2.name !== "" &&
+    player1.name !== player2.name &&
+    player1.score !== player2.score
   );
+}
 
-  return cleanedMatchData;
+async function processMatchData(): Promise<IMatchData[]> {
+  const matches = (await loadMatches())
+    .filter(isValidMatch)
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  return withPoints(matches);
 }

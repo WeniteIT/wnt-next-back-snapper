@@ -9,7 +9,7 @@ interface IProps {
 
 export default function MatchCard({ match }: IProps) {
   const names = (
-    <div className="flex gap-1 md:gap-3 flex-1 md:min-w-70 whitespace-norwrap overflow-hidden items-center">
+    <div className="flex gap-1 md:gap-3 flex-1 md:min-w-70 whitespace-nowrap overflow-hidden items-center">
       <PlayerLink
         name={match.player1.name}
         className={
@@ -21,7 +21,6 @@ export default function MatchCard({ match }: IProps) {
       />
       <div className="font-semibold">
         <RiSwordLine />
-        {/* <Link href={`player/${match.player1.name.toLowerCase()}/vs/${match.player2.name.toLowerCase()}`}><RiSwordLine /></Link> */}
       </div>
       <PlayerLink
         name={match.player2.name}
@@ -66,14 +65,11 @@ export default function MatchCard({ match }: IProps) {
     </div>
   );
 
+  const date = new Date(match.date).toLocaleString("de-DE");
   const slice = 34;
   const comment = (
     <div
-      title={
-        match.comment +
-        (match.comment && " - ") +
-        new Date(match.date).toLocaleString("de-DE")
-      }
+      title={match.comment ? `${match.comment} - ${date}` : date}
       className="hidden md:flex text-smoll secondary-text-lighter justify-end flex-1 items-center gap-3 italic whitespace-nowrap text-ellipsis overflow-hidden pr-1"
     >
       {match.comment
@@ -82,13 +78,13 @@ export default function MatchCard({ match }: IProps) {
               ? match.comment.slice(0, slice) + "..."
               : match.comment
           }"`
-        : new Date(match.date).toLocaleString("de-DE")}
+        : date}
     </div>
   );
 
   return (
-    <div className="flex gap-4 secondary-lighter rounded-lg shadow-md flex-1 relative overflow-hidden justify-between max-h-10">
-      <div className="flex text-normal items-center grow p-2 pr-5 overflow-hidden">
+    <div className="flex gap-4 secondary-lighter rounded-lg shadow-md flex-1 relative overflow-hidden justify-between min-h-12">
+      <div className="flex text-normal items-center grow px-2 py-2 pr-5 overflow-hidden">
         <div className="flex pr-4 pl-2 secondary-text-lighter md:min-w-14">
           {match.id}
         </div>

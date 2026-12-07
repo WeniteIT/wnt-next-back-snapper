@@ -1,17 +1,19 @@
-import { unstable_cache } from "next/cache";
-import { getMatchData } from "../../_components/getMatchData";
+"use client";
+
+import { useParams } from "next/navigation";
+import { useMatchData } from "@/app/_components/useMatchData";
+import { ErrorState } from "@/app/_components/common/QueryState";
+import { resolvePlayerName } from "@/app/_components/StatisticUtils";
 import { PlayerPage } from "./_PlayerPage";
 
-export default async function PlayerPageRoute({
-  params,
-}: {
-  params: Promise<{ player: string }>;
-}) {
-  const player = decodeURIComponent((await params).player);
-  const getData = unstable_cache(async () => getMatchData(), ["matchData"], {
-    revalidate: 60,
-  });
-  const data = await getData();
+export default function PlayerPageRoute() {
+  const params = useParams<{ player: string }>();
+  const { data, error } = useMatchData();
 
+  if (error && !data) return <ErrorState error={error} />;
+
+  // Until data is there, show the name as it appears in the URL.
+  const urlName = decodeURIComponent(params.player);
+  const player = data ? resolvePlayerName(data, urlName) : urlName;
   return <PlayerPage data={data} player={player} />;
 }

@@ -44,31 +44,31 @@
 }
 
 .text-smoll {
-  @apply text-xs md:text-base;
+  @apply text-sm md:text-lg;
 }
 
 .text-normal {
-  @apply text-lg md:text-xl;
-}
-
-.text-large {
   @apply text-xl md:text-2xl;
 }
 
-.text-biig {
+.text-large {
   @apply text-2xl md:text-3xl;
 }
 
+.text-biig {
+  @apply text-3xl md:text-4xl;
+}
+
 .primary {
-  @apply bg-lime-300 text-zinc-800;
+  @apply bg-yellow-300 text-zinc-800;
 }
 
 .primary-light {
-  @apply bg-lime-200 text-zinc-800;
+  @apply bg-yellow-200 text-zinc-800;
 }
 
 .primary-transparent {
-  @apply bg-lime-300/5 text-zinc-800;
+  @apply bg-yellow-300/5 text-zinc-800;
 }
 
 .secondary-transparent {
@@ -76,11 +76,11 @@
 }
 
 .hover-primary {
-  @apply hover:bg-lime-300 hover:text-zinc-800;
+  @apply hover:bg-yellow-300 hover:text-zinc-800;
 }
 
 .primary-text {
-  @apply text-lime-300;
+  @apply text-yellow-300;
 }
 
 .secondary-root {
@@ -120,7 +120,7 @@
 }
 
 .primary-border-color {
-  @apply border-lime-400;
+  @apply border-yellow-400;
 }
 
 /* @media (prefers-color-scheme: dark) { */
@@ -131,7 +131,7 @@
   }
 
   .primary-transparent {
-    @apply bg-lime-300/2 text-zinc-800;
+    @apply bg-yellow-300/2 text-zinc-800;
   }
 
   .secondary-transparent {
@@ -143,7 +143,7 @@
   }
 
   .primary-border-color {
-    @apply border-lime-600;
+    @apply border-yellow-600;
   }
 
   .success {
@@ -199,7 +199,7 @@
   }
 
   .secondary-border {
-    @apply border-t-5 border-lime-800;
+    @apply border-t-5 border-yellow-800;
   }
 /* } */
 
@@ -221,4 +221,32 @@
 /* Handle on hover */
 ::-webkit-scrollbar-thumb:hover {
   background: #f8c65b;
+}
+
+/* Skeleton placeholder shown on a first visit before data is cached.
+   Colours match .secondary-lighter in the (always active) dark styles. */
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--color-zinc-700) 25%,
+    var(--color-zinc-600) 50%,
+    var(--color-zinc-700) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer {
+    animation: none;
+  }
 }

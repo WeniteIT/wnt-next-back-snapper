@@ -8,28 +8,42 @@ import { _AnimatedNumber } from "../common/_AnimatedNumbers";
 import StatisticCard from "../statistic/StatisticCard";
 import { IMatchData } from "@/app/interfaces";
 import { collectWins, collectLosses } from "../StatisticUtils";
+import { Shimmer } from "../common/QueryState";
 
 interface IPlayerSummaryCardProps {
   playerName: string;
-  playersData: IMatchData[];
+  /** undefined while loading: labels stay visible, values shimmer. */
+  playersData?: IMatchData[];
+  /** Current rating; defaults to the rating after the latest given match. */
+  currentRating?: number;
 }
 
 export function PlayerSummaryCard({
   playerName,
   playersData,
+  currentRating,
 }: IPlayerSummaryCardProps) {
-  const playerWithFirstLetterCapitalized =
-    playerName.charAt(0).toUpperCase() + playerName.slice(1);
+  const loading = !playersData;
+  const matches = playersData ?? [];
+  const wins = collectWins(matches)[playerName] ?? 0;
+  const losses = collectLosses(matches)[playerName] ?? 0;
+  // Same definition as the leaderboard: no losses counts as one.
+  const wl = wins / (losses || 1);
 
-  const wins = collectWins(playersData)[playerWithFirstLetterCapitalized];
-  const losses = collectLosses(playersData)[playerWithFirstLetterCapitalized];
-  const wl = wins / losses;
+  // playersData is sorted newest first: the latest match has the current rating.
+  const latest = matches[0];
+  const rating =
+    currentRating !== undefined
+      ? Math.round(currentRating)
+      : latest
+      ? Math.round(
+        latest.player1.name === playerName
+          ? latest.player1.points
+          : latest.player2.points
+        )
+      : 0;
 
-  const rating = (
-    playersData[0].player1.name.toLowerCase() === playerName.toLowerCase()
-      ? playersData[0].player1.points
-      : playersData[0].player2.points
-  ).toFixed(0);
+  const value = (v: React.ReactNode) => (loading ? <Shimmer /> : v);
 
   return (
     <div className="flex flex-col gap-2 md:gap-3 md:overflow-hidden">
@@ -40,28 +54,30 @@ export function PlayerSummaryCard({
               <div className="text-large p-1">
                 <IconText
                   icon={<RiGameFill className="primary-text text-large" />}
-                  text={playerWithFirstLetterCapitalized}
+                  text={playerName}
                 />
               </div>
             }
             content={
-              <div className="flex w-full justify-between text-large">
-                <_AnimatedNumber num={+rating} />
-                <span className="secondary-text-lighter flex">
-                  {(() => {
-                    return getLeague(+rating).icon;
-                  })()}
-                </span>
-              </div>
+              loading ? (
+                <Shimmer className="h-7 w-20" />
+              ) : (
+                <div className="flex w-full justify-between text-large">
+                  <_AnimatedNumber num={rating} />
+                  <span className="secondary-text-lighter flex">
+                    {getLeague(rating).icon}
+                  </span>
+                </div>
+              )
             }
           />
           <div className="flex gap-3">
-            <StatisticCard label="Matches" content={playersData.length} />
-            <StatisticCard label="W/L" content={wl.toFixed(2)} />
+            <StatisticCard label="Matches" content={value(matches.length)} />
+            <StatisticCard label="W/L" content={value(wl.toFixed(2))} />
           </div>
           <div className="flex gap-3">
-            <StatisticCard label="Wins" content={wins} />
-            <StatisticCard label="Losses" content={losses} />
+            <StatisticCard label="Wins" content={value(wins)} />
+            <StatisticCard label="Losses" content={value(losses)} />
           </div>
         </div>
       </BaseSection>

@@ -1,17 +1,18 @@
+"use client";
+
 import { MdOutlineWorkHistory } from "react-icons/md";
 import BaseSection from "../_components/common/BaseSection";
 import IconText from "../_components/common/IconText";
 import MatchCard from "../_components/match/MatchCard";
-import { unstable_cache } from "next/cache";
-import { getMatchData } from "../_components/getMatchData";
+import { useMatchData } from "../_components/useMatchData";
+import { ErrorState, Shimmer, SkeletonRows } from "../_components/common/QueryState";
 import BreadCrump from "../_components/common/BreadCrump";
 
-export default async function HistoryPage() {
-  const getData = unstable_cache(async () => getMatchData(), ["matchData"], {
-    revalidate: 60,
-  });
+export default function HistoryPage() {
+  const { data, error } = useMatchData();
 
-  const data = (await getData()).sort(
+  if (error && !data) return <ErrorState error={error} />;
+  const sorted = [...(data ?? [])].sort(
     (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
   );
 
@@ -25,11 +26,12 @@ export default async function HistoryPage() {
             text="Complete Match History"
           />
         }
-        info={`${data.length} matches`}
+        info={data ? `${sorted.length} matches` : <Shimmer className="h-5 w-24" />}
       >
         <>
-          {data.map((match, index) => (
-            <MatchCard key={index} match={match} />
+          {!data && <SkeletonRows count={12} />}
+          {sorted.map((match) => (
+            <MatchCard key={match.id} match={match} />
           ))}
         </>
       </BaseSection>

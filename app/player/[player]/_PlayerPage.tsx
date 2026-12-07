@@ -11,19 +11,18 @@ import { IMatchData } from "@/app/interfaces";
 import Button from "@/app/_components/common/_Button";
 import { useState } from "react";
 import { PlayerPlayAgainst } from "@/app/_components/player/PlayerPlayAgainst";
+import { Shimmer, SkeletonRows } from "@/app/_components/common/QueryState";
 
 interface PlayerPageProps {
-  data: IMatchData[];
+  /** undefined while loading: titles stay visible, values shimmer. */
+  data?: IMatchData[];
   player: string;
 }
 
 export function PlayerPage({ data, player }: PlayerPageProps) {
   const [showAll, setShowAll] = useState(false);
 
-  const playerWithFirstLetterCapitalized =
-    player.charAt(0).toUpperCase() + player.slice(1);
-
-  const playersData = data
+  const playersData = (data ?? [])
     .filter(
       (match) =>
         match.player1.name.toLowerCase() === player.toLowerCase() ||
@@ -31,7 +30,7 @@ export function PlayerPage({ data, player }: PlayerPageProps) {
     )
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-  if (playersData.length === 0) {
+  if (data && playersData.length === 0) {
     return (
       <div className="flex flex-col gap-4 flex-1">
         <BaseSection
@@ -51,13 +50,17 @@ export function PlayerPage({ data, player }: PlayerPageProps) {
 
   return (
     <div className="flex flex-col w-full gap-4">
-      <BreadCrump
-        label={["Home", "Player", playerWithFirstLetterCapitalized]}
-      />
+      <BreadCrump label={["Home", "Player", player]} />
       <div className="flex flex-col xl:flex-row w-full gap-2 md:gap-4">
         <div className="flex flex-col gap-2 md:gap-3 flex-1 md:overflow-hidden">
-          <PlayerSummaryCard playerName={player} playersData={playersData} />
-          <PlayerPlayAgainst player={player} playersData={playersData} />
+          <PlayerSummaryCard
+            playerName={player}
+            playersData={data && playersData}
+          />
+          <PlayerPlayAgainst
+            player={player}
+            playersData={data && playersData}
+          />
         </div>
         <div className="flex flex-col gap-2 md:gap-3 flex-1 md:overflow-hidden h-full">
           <BaseSection
@@ -69,18 +72,25 @@ export function PlayerPage({ data, player }: PlayerPageProps) {
                 text={`Match History`}
               />
             }
-            info={`${playersData.length} matches`}
+            info={
+              data ? (
+                `${playersData.length} matches`
+              ) : (
+                <Shimmer className="h-5 w-24" />
+              )
+            }
           >
             <>
+              {!data && <SkeletonRows count={12} />}
               {displayData.map((match, index) => (
                 <PlayerMatchCard
-                  key={index}
+                  key={match.id}
                   match={match}
                   player={player}
                   prevMatch={playersData[index + 1]}
                 />
               ))}
-              {!showAll && (
+              {!showAll && playersData.length > displayData.length && (
                 <div className="flex justify-center">
                   <Button
                     label={
@@ -92,7 +102,6 @@ export function PlayerPage({ data, player }: PlayerPageProps) {
                     onClick={() => {
                       setShowAll(!showAll);
                     }}
-                    width="100"
                     color="secondary"
                   />
                 </div>

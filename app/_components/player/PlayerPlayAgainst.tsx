@@ -6,7 +6,8 @@ import IconText from "../common/IconText";
 import { IMatchData } from "@/app/interfaces";
 
 interface PlayerPlayAgainstProps {
-  playersData: IMatchData[];
+  /** undefined while loading: title stays visible, chart shimmers. */
+  playersData?: IMatchData[];
   player: string;
 }
 
@@ -14,7 +15,8 @@ export function PlayerPlayAgainst({
   playersData,
   player,
 }: PlayerPlayAgainstProps) {
-  const collectedCountPlayedAgainst = playersData.reduce((acc, match) => {
+  const matches = playersData ?? [];
+  const collectedCountPlayedAgainst = matches.reduce((acc, match) => {
     const opponent =
       match.player1.name.toLowerCase() === player.toLowerCase()
         ? match.player2.name
@@ -23,7 +25,7 @@ export function PlayerPlayAgainst({
     return acc;
   }, {} as Record<string, number>);
 
-  const collectedCountWinnedAgainst = playersData.reduce((acc, match) => {
+  const collectedCountWinnedAgainst = matches.reduce((acc, match) => {
     const opponent =
       match.player1.name.toLowerCase() === player.toLowerCase()
         ? match.player2.name
@@ -44,18 +46,12 @@ export function PlayerPlayAgainst({
     .sort((a, b) => b[1] - a[1])
     .slice(0, 10);
 
+  // Wins against an opponent never exceed matches against them.
   const highestCount = Math.max(
+    1,
     ...collectedCountPlayedAgainstEntries.map((entry) => entry[1])
   );
-
-  const highestWinnedCount = Math.max(
-    ...Object.values(collectedCountWinnedAgainst).filter((count) => count > 0)
-  );
-
-  const highestCountOfCounts = Math.max(
-    highestCount,
-    highestWinnedCount
-  );
+  const barHeight = (count: number) => `${(70 / highestCount) * count}px`;
 
   return (
     <BaseSection
@@ -66,7 +62,12 @@ export function PlayerPlayAgainst({
         />
       }
     >
-      <div className="flex h-70 max-w-full overflow-x-hidden ">
+      {!playersData && <div aria-hidden className="shimmer h-70 rounded-lg" />}
+      <div
+        className={`${
+          playersData ? "flex" : "hidden"
+        } h-70 max-w-full overflow-x-hidden`}
+      >
         {[...collectedCountPlayedAgainstEntries].map(([opponent, count]) => (
           <div
             key={opponent}
@@ -82,9 +83,7 @@ export function PlayerPlayAgainst({
               <div
                 title={`${collectedCountWinnedAgainst[opponent] || 0} wins against ${opponent}`}
                 style={{
-                  height:
-                    (70 / highestCountOfCounts) *
-                      collectedCountWinnedAgainst[opponent] || 0 + "px",
+                  height: barHeight(collectedCountWinnedAgainst[opponent] || 0),
                 }}
                 className="w-full rounded-t-lg transition-all duration-300 primary-light "
               ></div>
@@ -95,7 +94,7 @@ export function PlayerPlayAgainst({
             >
               <div
                 title={`${count} matches against ${opponent}`}
-                style={{ height: (70 / highestCountOfCounts) * count + "px" }}
+                style={{ height: barHeight(count) }}
                 className="w-full primary rounded-b-lg transition-all duration-300"
               ></div>
             </div>

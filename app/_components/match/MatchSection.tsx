@@ -4,12 +4,71 @@ import BaseSection from "../common/BaseSection";
 import IconText from "../common/IconText";
 import MatchCard from "./MatchCard";
 import RouteButton from "../common/_RouteButton";
+import { Shimmer, SkeletonRows } from "../common/QueryState";
 
-interface IProps {
-  matchData: IMatchData[];
+function TodayLabel() {
+  return (
+    <IconText
+      icon={<MdToday className="primary-text text-large" />}
+      text="Heutige Matches"
+    />
+  );
 }
 
+function HistoryLabel() {
+  return (
+    <IconText
+      icon={<MdOutlineWorkHistory className="primary-text text-large" />}
+      text="Vergangene Matches"
+    />
+  );
+}
+
+function AllHistoryButton() {
+  return (
+    <div className="flex justify-center">
+      <RouteButton
+        label={
+          <>
+            Alle anzeigen
+            <MdMoreTime />
+          </>
+        }
+        route="/history"
+        color="secondary"
+      />
+    </div>
+  );
+}
+
+interface IProps {
+  /** undefined while loading: headers stay visible, rows shimmer. */
+  matchData?: IMatchData[];
+}
+
+const MAX_ENTRIES = 6;
+
 export default function MatchSection({ matchData }: IProps) {
+  if (!matchData) {
+    return (
+      <>
+        <BaseSection
+          label={<TodayLabel />}
+          info={<Shimmer className="h-5 w-24" />}
+        >
+          <SkeletonRows count={2} />
+        </BaseSection>
+        <BaseSection
+          label={<HistoryLabel />}
+          info={<Shimmer className="h-5 w-40" />}
+        >
+          <SkeletonRows count={MAX_ENTRIES - 2} />
+          <AllHistoryButton />
+        </BaseSection>
+      </>
+    );
+  }
+
   const todaysData = matchData
     .filter(
       (match) =>
@@ -28,23 +87,17 @@ export default function MatchSection({ matchData }: IProps) {
     )
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-  const MAX_ENTRIES = 6;
   const ALL_HISTORY = MAX_ENTRIES - todaysData.length;
   return (
     <>
       {/* {todaysData.length > 0 && ( */}
         <BaseSection
-          label={
-            <IconText
-              icon={<MdToday className="primary-text text-large" />}
-              text="Heutige Matches"
-            />
-          }
+          label={<TodayLabel />}
           info={`${todaysData.length} Matches`}
         >
           <>
-            {todaysData.slice(0, MAX_ENTRIES).map((match, index) => (
-              <MatchCard key={index} match={match} />
+            {todaysData.slice(0, MAX_ENTRIES).map((match) => (
+              <MatchCard key={match.id} match={match} />
             ))}
           {todaysData.length === 0 && <div className="text-center">Keine heutigen Matches</div>}
           </>
@@ -52,33 +105,14 @@ export default function MatchSection({ matchData }: IProps) {
       {/* )} */}
       {ALL_HISTORY > 0 && (
         <BaseSection
-          label={
-            <IconText
-              icon={
-                <MdOutlineWorkHistory className="primary-text text-large" />
-              }
-              text="Vergangene Matches"
-            />
-          }
+          label={<HistoryLabel />}
           info={`${matchData.length} Matches insgesamt`}
         >
           <>
-            {dataWithoutToday.slice(0, ALL_HISTORY).map((match, index) => (
-              <MatchCard key={index} match={match} />
+            {dataWithoutToday.slice(0, ALL_HISTORY).map((match) => (
+              <MatchCard key={match.id} match={match} />
             ))}
-            <div className="flex justify-center">
-              <RouteButton
-                label={
-                  <>
-                    Alle anzeigen
-                    <MdMoreTime />
-                  </>
-                }
-                route="/history"
-                width="100"
-                color="secondary"
-              />
-            </div>
+            <AllHistoryButton />
           </>
         </BaseSection>
       )}
